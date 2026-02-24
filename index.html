@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Izen Messenger Pro</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --main: #0066ff; --bg: #ffffff; --txt: #000; --sec: #f2f3f5; }
+        [data-theme="dark"] { --bg: #1a1a1a; --txt: #ffffff; --sec: #2d2d2d; }
+        body { margin: 0; font-family: sans-serif; background: var(--bg); color: var(--txt); overflow-x: hidden; }
+        header { padding: 10px 15px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(125,125,125,0.1); position: sticky; top: 0; background: var(--bg); z-index: 1000; }
+        .full-page { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 2000; flex-direction: column; overflow-y: auto; padding-bottom: 80px; }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 65px; background: var(--bg); border-top: 1px solid rgba(125,125,125,0.1); display: flex; justify-content: space-around; align-items: center; z-index: 5000; padding-bottom: env(safe-area-inset-bottom); }
+        .nav-item { text-align: center; color: gray; flex: 1; font-size: 11px; cursor: pointer; border: none; background: none; outline: none; }
+        .nav-item.active { color: var(--main); }
+        .ring { width: 60px; height: 60px; border-radius: 50%; border: 2px solid var(--main); padding: 2px; position: relative; margin: 0 auto; transition: 0.3s; }
+        .ring:active { transform: scale(0.9); }
+        .ring img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+        .note-badge { position: absolute; top: -5px; left: 50%; transform: translateX(-50%); background: var(--main); color: white; font-size: 10px; padding: 2px 8px; border-radius: 10px; z-index: 10; max-width: 50px; overflow: hidden; }
+        .set-item { padding: 15px; display: flex; align-items: center; gap: 15px; border-bottom: 1px solid rgba(125,125,125,0.05); }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; }
+        .modal-box { background: var(--bg); padding: 20px; border-radius: 15px; width: 85%; max-width: 350px; text-align: center; }
+    </style>
+</head>
+<body data-theme="light">
+
+<div id="main-ui">
+    <header>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <div style="width:35px; height:35px; background:var(--main); border-radius:8px; display:flex; align-items:center; justify-content:center; color:white; font-weight:bold;">I</div>
+            <span style="font-weight:bold;">Izen</span>
+        </div>
+        <i class="fas fa-cog fa-lg" style="color:var(--main); cursor:pointer;" onclick="openPage('profilePage')"></i>
+    </header>
+    <div style="display:flex; padding:15px; gap:15px; overflow-x:auto;">
+        <div style="text-align:center; min-width:70px;" onclick="openModal('noteModal')">
+            <div class="ring"><div class="note-badge" id="noteDisp">Note</div><img id="myPic1" src="https://via.placeholder.com/150"></div>
+            <span style="font-size:11px;" data-key="noteLabel">မှတ်စု</span>
+        </div>
+        <div style="text-align:center; min-width:70px;" onclick="openModal('storyModal')">
+            <div class="ring" style="border-style:dashed; display:flex; align-items:center; justify-content:center;"><i class="fas fa-plus"></i></div>
+            <span style="font-size:11px;" data-key="storyLabel">စတိုရီတင်</span>
+        </div>
+    </div>
+    <div style="padding:10px 15px;"><input type="text" data-key="searchBox" placeholder="ရှာဖွေရန်..." style="width:100%; padding:12px; border-radius:25px; border:none; background:var(--sec); color:var(--txt); outline:none;"></div>
+    <div style="padding:40px 20px; text-align:center; color:gray;" data-key="noChat">ချက်တင်စာရင်း မရှိသေးပါ။</div>
+</div>
+
+<div id="profilePage" class="full-page">
+    <div style="padding:15px; display:flex; align-items:center; gap:15px; border-bottom:1px solid rgba(125,125,125,0.1);"><i class="fas fa-arrow-left" onclick="goHome()"></i><b data-key="setLabel">Settings</b></div>
+    <div style="padding:20px; text-align:center;">
+        <div class="ring" style="width:100px; height:100px; margin:0 auto; cursor:pointer;" onclick="openModal('pfpModal')">
+            <img id="myPic2" src="https://via.placeholder.com/150">
+            <div style="position:absolute; bottom:0; right:0; background:var(--main); color:white; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:3px solid var(--bg);"><i class="fas fa-camera fa-xs"></i></div>
+        </div>
+        <h2 id="uName">User</h2>
+        <div style="text-align:left; margin-top:20px;">
+            <div class="set-item" onclick="toggleTheme()"><i class="fas fa-adjust"></i> <span style="flex:1" data-key="themeLabel">ညဖက်မုဒ်</span></div>
+            <div class="set-item"><i class="fas fa-language"></i> <span style="flex:1" data-key="langLabel">ဘာသာစကား</span>
+                <select id="lSel" onchange="applyLang(this.value)" style="border:none; background:none; color:var(--txt); font-weight:bold; font-size:14px; outline:none;">
+                    <option value="my">မြန်မာ</option><option value="en">English</option><option value="th">ไทย</option>
+                    <option value="jp">日本語</option><option value="kr">한국어</option><option value="cn">中文</option><option value="vn">Tiếng Việt</option>
+                </select>
+            </div>
+            <div class="set-item" onclick="openPage('securityPage')"><i class="fas fa-lock"></i> <span style="flex:1">Security (Password)</span></div>
+            <div class="set-item" onclick="openPage('blockPage')"><i class="fas fa-user-slash"></i> <span style="flex:1">Block List</span></div>
+            <div class="set-item" style="color:red; cursor:pointer;" onclick="auth.signOut().then(()=>location.reload())"><i class="fas fa-sign-out-alt"></i> <span data-key="logout">ထွက်ရန်</span></div>
+        </div>
+    </div>
+</div>
+
+<div id="securityPage" class="full-page">
+    <div style="padding:15px; display:flex; align-items:center; gap:15px; border-bottom:1px solid rgba(125,125,125,0.1);"><i class="fas fa-arrow-left" onclick="openPage('profilePage')"></i><b>Security</b></div>
+    <div style="padding:20px;">
+        <input type="password" id="newPass" placeholder="New Password" style="width:100%; padding:12px; margin-bottom:10px; border-radius:10px; border:1px solid #ddd;">
+        <button onclick="changePassword()" style="width:100%; background:var(--main); color:white; border:none; padding:12px; border-radius:10px;">Update Password</button>
+    </div>
+</div>
+
+<div id="blockPage" class="full-page">
+    <div style="padding:15px; display:flex; align-items:center; gap:15px; border-bottom:1px solid rgba(125,125,125,0.1);"><i class="fas fa-arrow-left" onclick="openPage('profilePage')"></i><b>Block List</b></div>
+    <div id="blockListArea" style="padding:10px;"></div>
+</div>
+
+<div id="storiesPage" class="full-page">
+    <div style="padding:15px; border-bottom:1px solid rgba(125,125,125,0.1);"><b data-key="navStories">Stories</b></div>
+    <div style="padding:40px; text-align:center; color:gray;" data-key="noStory">စတိုရီ မရှိသေးပါ။</div>
+</div>
+
+<div id="peoplePage" class="full-page">
+    <div style="padding:15px; border-bottom:1px solid rgba(125,125,125,0.1);"><b data-key="navPeople">People</b></div>
+    <div style="padding:40px; text-align:center; color:gray;" data-key="noPeople">လူစာရင်း မရှိသေးပါ။</div>
+</div>
+
+<nav class="bottom-nav">
+    <div class="nav-item active" id="btn-chat" onclick="goHome()"><i class="fas fa-comment-dots fa-lg"></i><br><span data-key="navChat">Chat</span></div>
+    <div class="nav-item" id="btn-stories" onclick="openPage('storiesPage')"><i class="fas fa-circle-notch fa-lg"></i><br><span data-key="navStories">Stories</span></div>
+    <div class="nav-item" id="btn-people" onclick="openPage('peoplePage')"><i class="fas fa-user-friends fa-lg"></i><br><span data-key="navPeople">People</span></div>
+</nav>
+
+<div id="pfpModal" class="modal"><div class="modal-box">
+    <h3>Profile ပုံတင်ရန်</h3>
+    <input type="text" id="pfpInp" placeholder="ပုံ Link (URL) ကိုထည့်ပါ..." style="width:90%; padding:10px; margin-bottom:15px; border:1px solid #ddd; border-radius:8px;">
+    <div style="display:flex; gap:10px; justify-content:center;">
+        <button onclick="savePFP()" style="background:var(--main); color:white; border:none; padding:10px 20px; border-radius:20px;">Save</button>
+        <button onclick="closeModal('pfpModal')" style="background:#eee; border:none; padding:10px 20px; border-radius:20px; color:#000;">Close</button>
+    </div>
+</div></div>
+
+<div id="noteModal" class="modal"><div class="modal-box">
+    <h3 data-key="noteLabel">မှတ်စု</h3>
+    <input type="text" id="noteInp" maxlength="15" style="width:90%; padding:10px; margin-bottom:15px; border:1px solid #ddd; border-radius:8px;">
+    <div style="display:flex; gap:10px; justify-content:center;">
+        <button onclick="saveNote()" style="background:var(--main); color:white; border:none; padding:10px 20px; border-radius:20px;">Save</button>
+        <button onclick="closeModal('noteModal')" style="background:#eee; border:none; padding:10px 20px; border-radius:20px; color:#000;">Close</button>
+    </div>
+</div></div>
+
+<div id="storyModal" class="modal"><div class="modal-box">
+    <h3 data-key="storyLabel">စတိုရီတင်မည်</h3>
+    <input type="text" id="storyInp" placeholder="ပုံ Link (URL) ထည့်ပါ..." style="width:90%; padding:10px; margin-bottom:15px; border:1px solid #ddd; border-radius:8px;">
+    <button onclick="postStory()" style="background:var(--main); color:white; border:none; padding:10px 20px; border-radius:20px;">Post</button>
+    <button onclick="closeModal('storyModal')" style="background:#eee; border:none; padding:10px 20px; border-radius:20px; margin-left:10px; color:#000;">Close</button>
+</div></div>
+
+<script>
+    const firebaseConfig = { apiKey: "AIzaSyBSSJ3-BNe8w-QbM2VxLbvP_rnl63t6hoI", authDomain: "my-free-messenger.firebaseapp.com", projectId: "my-free-messenger" };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth(), fs = firebase.firestore();
+
+    const dict = {
+        en: { noteLabel:"Note", storyLabel:"Story", searchBox:"Search...", noChat:"No chats", navChat:"Chat", navStories:"Stories", navPeople:"People", setLabel:"Settings", langLabel:"Language", themeLabel:"Dark Mode", logout:"Logout", noStory:"No stories", noPeople:"No users found" },
+        my: { noteLabel:"မှတ်စု", storyLabel:"စတိုရီတင်", searchBox:"ရှာဖွေရန်...", noChat:"ချက်တင်မရှိပါ", navChat:"ချက်တင်", navStories:"စတိုရီ", navPeople:"လူစာရင်း", setLabel:"ပြင်ဆင်ချက်", langLabel:"ဘာသာစကား", themeLabel:"ညဖက်မုဒ်", logout:"ထွက်ရန်", noStory:"စတိုရီမရှိပါ", noPeople:"လူမရှိပါ" },
+        th: { noteLabel:"บันทึก", storyLabel:"เรื่องราว", searchBox:"ค้นหา...", noChat:"ไม่มีแชท", navChat:"แชท", navStories:"เรื่องราว", navPeople:"ผู้คน", setLabel:"การตั้งค่า", langLabel:"ภาษา", themeLabel:"โหมดมืด", logout:"ออกจากระบบ", noStory:"ไม่มีเรื่องราว", noPeople:"ไม่พบผู้ใช้" },
+        jp: { noteLabel:"ノート", storyLabel:"ストーリー", searchBox:"検索...", noChat:"チャットなし", navChat:"チャット", navStories:"ストーリー", navPeople:"連絡先", setLabel:"設定", langLabel:"言語", themeLabel:"ダークモード", logout:"ログアウト", noStory:"ストーリーなし", noPeople:"ユーザーなし" },
+        kr: { noteLabel:"노트", storyLabel:"스토리", searchBox:"검색...", noChat:"대화 없음", navChat:"채팅", navStories:"스토리", navPeople:"사람들", setLabel:"설정", langLabel:"언어", themeLabel:"다크 모드", logout:"노트", noStory:"스토리 없음", noPeople:"사용자 없음" },
+        cn: { noteLabel:"笔记", storyLabel:"故事", searchBox:"搜索...", noChat:"暂无聊天", navChat:"聊天", navStories:"故事", navPeople:"联系人", setLabel:"设置", langLabel:"语言", themeLabel:"深色模式", logout:"登出", noStory:"暂无故事", noPeople:"暂无用户" },
+        vn: { noteLabel:"Ghi chú", storyLabel:"Tin", searchBox:"Tìm kiếm...", noChat:"Chưa có trò chuyện", navChat:"Chat", navStories:"Tin", navPeople:"Mọi người", setLabel:"Cài đặt", langLabel:"Ngôn ngữ", themeLabel:"Chế độ tối", logout:"Đăng xuất", noStory:"Chưa có tin", noPeople:"Không có người dùng" }
+    };
+
+    let currentPage = 'main';
+    function openPage(id) {
+        document.querySelectorAll('.full-page').forEach(p=>p.style.display='none');
+        document.getElementById(id).style.display='flex';
+        document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+        if(id==='storiesPage') document.getElementById('btn-stories').classList.add('active');
+        if(id==='peoplePage') document.getElementById('btn-people').classList.add('active');
+        if(id==='blockPage') loadBlockList();
+        currentPage = id;
+        history.pushState({page: id}, "");
+    }
+
+    function goHome() {
+        document.querySelectorAll('.full-page').forEach(p=>p.style.display='none');
+        document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+        document.getElementById('btn-chat').classList.add('active');
+        currentPage = 'main';
+        history.pushState({page: 'main'}, "");
+    }
+
+    window.onpopstate = function() { if (currentPage !== 'main') goHome(); };
+
+    function applyLang(l) {
+        localStorage.setItem('izL', l);
+        const d = dict[l] || dict.en;
+        document.querySelectorAll('[data-key]').forEach(el => {
+            const k = el.getAttribute('data-key');
+            if(el.tagName === 'INPUT') el.placeholder = d[k]; else el.innerText = d[k];
+        });
+        document.getElementById('lSel').value = l;
+    }
+
+    function toggleTheme() { const t = document.body.getAttribute('data-theme')==='light'?'dark':'light'; document.body.setAttribute('data-theme', t); localStorage.setItem('izT', t); }
+    function openModal(id) { document.getElementById(id).style.display='flex'; }
+    function closeModal(id) { document.getElementById(id).style.display='none'; }
+
+    function savePFP() {
+        const url = document.getElementById('pfpInp').value;
+        if(!url) return;
+        fs.collection('users').doc(auth.currentUser.uid).set({ photo: url }, { merge: true }).then(() => {
+            closeModal('pfpModal');
+            document.getElementById('pfpInp').value = "";
+        });
+    }
+
+    function saveNote() {
+        const val = document.getElementById('noteInp').value;
+        if(!val) return;
+        fs.collection('users').doc(auth.currentUser.uid).set({ note: val }, { merge: true }).then(() => closeModal('noteModal'));
+    }
+
+    function changePassword() {
+        const np = document.getElementById('newPass').value;
+        if(np.length < 6) return alert("Min 6 chars");
+        auth.currentUser.updatePassword(np).then(() => { alert("Done"); goHome(); }).catch(e => alert(e.message));
+    }
+
+    function loadBlockList() {
+        const area = document.getElementById('blockListArea');
+        fs.collection('users').doc(auth.currentUser.uid).get().then(doc => {
+            const blocked = doc.data()?.blockedUsers || [];
+            area.innerHTML = blocked.length ? "" : '<p style="text-align:center; color:gray; margin-top:20px;">ပိတ်ဆို့ထားသူ မရှိပါ။</p>';
+            blocked.forEach(uid => {
+                fs.collection('users').doc(uid).get().then(u => {
+                    area.innerHTML += `<div class="set-item"><img src="${u.data().photo}" style="width:40px;height:40px;border-radius:50%"><span style="flex:1">${u.data().name}</span><button onclick="unblock('${uid}')">Unblock</button></div>`;
+                });
+            });
+        });
+    }
+
+    function unblock(uid) {
+        fs.collection('users').doc(auth.currentUser.uid).update({ blockedUsers: firebase.firestore.FieldValue.arrayRemove(uid) }).then(loadBlockList);
+    }
+
+    function postStory() {
+        const url = document.getElementById('storyInp').value;
+        if(!url) return;
+        fs.collection('stories').add({ uid: auth.currentUser.uid, img: url, time: Date.now() }).then(() => {
+            closeModal('storyModal');
+            document.getElementById('storyInp').value = "";
+        });
+    }
+
+    auth.onAuthStateChanged(user => {
+        if(user) {
+            fs.collection('users').doc(user.uid).onSnapshot(doc => {
+                const d = doc.data();
+                if(d) {
+                    document.getElementById('uName').innerText = d.name || "User";
+                    const p = d.photo || 'https://via.placeholder.com/150';
+                    document.getElementById('myPic1').src = document.getElementById('myPic2').src = p;
+                    document.getElementById('noteDisp').innerText = d.note || "Note";
+                }
+            });
+            applyLang(localStorage.getItem('izL') || 'my');
+            document.body.setAttribute('data-theme', localStorage.getItem('izT') || 'light');
+        }
+    });
+</script>
+</body>
+</html>
